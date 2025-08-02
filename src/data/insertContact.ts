@@ -6,11 +6,21 @@ import {
 
 import { redirect } from 'next/navigation';
 import { contactSchema } from './schema';
+import { z } from 'zod';
+
+type Err = { message: string };
+
+type FieldErrors = {
+    name: Err | null;
+    email: Err | null;
+    reason: Err | null;
+};
 
 type ActionState = {
     ok: boolean;
     error: string;
     formData: FormData;
+    errors: FieldErrors;
 };
 
 export async function insertContact(
@@ -27,6 +37,7 @@ export async function insertContact(
             error:
             'Unable to save - invalid field values',
             formData,
+            errors: formatZodErrors(parsedResult.error),
         };
     }
 
@@ -54,6 +65,36 @@ export async function insertContact(
     if (ok) {
         redirect(`/thanks/?name=${encodeURIComponent(name)}`,
     );}
-    return { ok, error, formData };
+    return { ok, error, formData, errors: {
+        name: null,
+        email: null,
+        reason: null,
+    }};
+}
 
+function formatZodErrors(error: z.ZodError) {
+    const formattedErrors: FieldErrors = {
+        name: null,
+        email: null,
+        reason: null,
+    };
+    for (const [key, value] of Object.entries(
+        error.flatten().fieldErrors,
+    )) {
+        if (Array.isArray(value)) {
+           if (key === 'name') {
+            formattedErrors.name = {
+                message: value[0],
+            };
+        } else if (key === 'email') {
+            formattedErrors.email = {
+                message: value[0],
+            };
+        } else if (key === 'reason') {
+            formattedErrors.reason = {
+                message: value[0],
+            };
+        } 
+    }}
+    return formattedErrors;
 }
